@@ -1,0 +1,79 @@
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.ext import Application, CommandHandler, CallbackQueryHandler, ContextTypes
+
+# ======== CONFIG ========
+TOKEN = "YOUR_BOT_TOKEN"  # Replace with your Telegram Bot Token
+PAPERS = {
+    "9": {
+        "Physics": ["papers/class9/physics_2022.pdf", "papers/class9/physics_2023.pdf", "papers/class9/physics_2024.pdf"],
+        "Chemistry": ["papers/class9/chemistry_2022.pdf", "papers/class9/chemistry_2023.pdf", "papers/class9/chemistry_2024.pdf"],
+        "Maths": ["papers/class9/maths_2022.pdf", "papers/class9/maths_2023.pdf", "papers/class9/maths_2024.pdf"],
+    },
+    "10": {
+        "Physics": ["papers/class10/physics_2022.pdf", "papers/class10/physics_2023.pdf", "papers/class10/physics_2024.pdf"],
+        "Chemistry": ["papers/class10/chemistry_2022.pdf", "papers/class10/chemistry_2023.pdf", "papers/class10/chemistry_2024.pdf"],
+        "Maths": ["papers/class10/maths_2022.pdf", "papers/class10/maths_2023.pdf", "papers/class10/maths_2024.pdf"],
+    },
+    "11": {
+        "Physics": ["papers/class11/physics_2022.pdf", "papers/class11/physics_2023.pdf", "papers/class11/physics_2024.pdf"],
+        "Chemistry": ["papers/class11/chemistry_2022.pdf", "papers/class11/chemistry_2023.pdf", "papers/class11/chemistry_2024.pdf"],
+        "Maths": ["papers/class11/maths_2022.pdf", "papers/class11/maths_2023.pdf", "papers/class11/maths_2024.pdf"],
+    },
+    "12": {
+        "Physics": ["papers/class12/physics_2022.pdf", "papers/class12/physics_2023.pdf", "papers/class12/physics_2024.pdf"],
+        "Chemistry": ["papers/class12/chemistry_2022.pdf", "papers/class12/chemistry_2023.pdf", "papers/class12/chemistry_2024.pdf"],
+        "Maths": ["papers/class12/maths_2022.pdf", "papers/class12/maths_2023.pdf", "papers/class12/maths_2024.pdf"],
+    }
+}
+# ========================
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    keyboard = [
+        [InlineKeyboardButton("Class 9", callback_data="class_9")],
+        [InlineKeyboardButton("Class 10", callback_data="class_10")],
+        [InlineKeyboardButton("Class 11", callback_data="class_11")],
+        [InlineKeyboardButton("Class 12", callback_data="class_12")],
+    ]
+    await update.message.reply_text("📚 Welcome! Select your class:", reply_markup=InlineKeyboardMarkup(keyboard))
+
+async def handle_class(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    chosen_class = query.data.split("_")[1]
+    context.user_data["class"] = chosen_class
+
+    keyboard = [
+        [InlineKeyboardButton("Physics", callback_data="sub_Physics")],
+        [InlineKeyboardButton("Chemistry", callback_data="sub_Chemistry")],
+        [InlineKeyboardButton("Maths", callback_data="sub_Maths")],
+    ]
+    await query.edit_message_text(f"✅ You selected **Class {chosen_class}**.\nNow choose a subject:",
+                                  reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
+
+async def handle_subject(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    subject = query.data.split("_")[1]
+    chosen_class = context.user_data.get("class")
+
+    if not chosen_class:
+        await query.edit_message_text("⚠️ Please start again with /start")
+        return
+
+    papers = PAPERS[chosen_class][subject]
+    await query.edit_message_text(f"📄 Last 3 years {subject} papers for Class {chosen_class}:")
+    for file in papers:
+        await context.bot.send_document(chat_id=query.message.chat_id, document=open(file, "rb"))
+
+def main():
+    app = Application.builder().token(TOKEN).build()
+
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CallbackQueryHandler(handle_class, pattern="^class_"))
+    app.add_handler(CallbackQueryHandler(handle_subject, pattern="^sub_"))
+
+    print("✅ Bot is running...")
+    app.run_polling()
+
+if __name__ == "__main__":
+    main()
